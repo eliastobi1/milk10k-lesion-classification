@@ -1,0 +1,2 @@
+model,val_f1,test_f1
+Random forest (M2),0.22772319346053796,0.224763221357653

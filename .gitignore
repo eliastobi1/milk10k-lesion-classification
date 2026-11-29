@@ -1,0 +1,8 @@
+# data and large files are not committed
+data/
+weights/
+models/*.pt
+models/*.npz
+models/*.joblib
+__pycache__/
+*.pyc
