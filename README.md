@@ -35,7 +35,8 @@ from scratch did not even beat the simple Random Forest.
 ├── splits/                # train.csv / val.csv / test.csv
 ├── results/               # scoreboard.csv, confusion_matrix.png, misclassified.png, fairness_*.csv
 ├── model_card.md
-└── report.md              # final report (export to PDF for submission)
+├── report.pdf             # final report (submitted)
+└── report.md              # source of report.pdf
 ```
 
 > `data/`, `weights/` and `models/*.pt` are **not** in git (too large / CC-BY-NC data).
