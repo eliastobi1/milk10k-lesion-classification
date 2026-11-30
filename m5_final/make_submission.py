@@ -19,10 +19,12 @@ model = load_model()
 rows = []
 for lesion, isic in zip(derm.lesion_id, derm.isic_id):
     img = Image.open(TEST_DIR / lesion / f"{isic}.jpg").convert("RGB")
-    x = C.eval_tf(img).unsqueeze(0)
+    flip = img.transpose(Image.FLIP_LEFT_RIGHT)
     with torch.no_grad():
-        p = torch.softmax(model(x), 1)[0].tolist()
-    rows.append([lesion] + p)
+        p1 = torch.softmax(model(C.eval_tf(img).unsqueeze(0)), 1)[0]
+        p2 = torch.softmax(model(C.eval_tf(flip).unsqueeze(0)), 1)[0]
+    avg = ((p1 + p2) / 2).tolist()
+    rows.append([lesion] + avg)
 
 sub = pd.DataFrame(rows, columns=["lesion_id"] + C.CLASSES)
 out = Path(__file__).resolve().parent / "submission.csv"
