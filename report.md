@@ -1,6 +1,6 @@
 # MILK10k Lesion Classification — Final Report
 
-**Author:** [YOUR NAME]  ·  **Approach name on leaderboard:** EADA-CV26-[YOUR INITIALS]
+**Author:** Elias Messifat  ·  **Approach name on leaderboard:** EADA-CV26-EM
 **Target used throughout:** 11 classes.
 
 ---
@@ -71,14 +71,24 @@ Some groups (skin tone 0 and 1) are too small for a reliable estimate — we rep
 them but do not over-interpret. A null result is still a valid result.
 
 ## 6. Leaderboard: local estimate vs official score
-Our local test macro-F1 is **0.296**. Official MILK10k score (after uploading
-`submission.csv`): **[FILL IN OFFICIAL SCORE]**, rank **[FILL IN]**.
-Screenshot: `results/leaderboard.png`.
+Local test macro-F1 (ResNet-18 chosen model): **0.296**. First official submission
+on the 479 hidden lesions: **0.276** — a small, expected gap, since the official
+test set is different from our local one.
 
-*Expected gap:* the official test set (479 unseen lesions) is different from our
-local test split, so a small difference either way is normal. [After you upload,
-write one sentence here explaining your gap — e.g. "official was slightly lower,
-consistent with a harder, unseen test set."]
+**Improvement attempt (horizontal-flip test-time augmentation).** I then added
+simple TTA to `make_submission.py`: predict on each dermoscopic image *and* its
+horizontal mirror, then average. No retraining, no model change. On local test
+this improved macro-F1 to **0.316 (+0.020)**. On the official hidden test it
+scored **0.272**, essentially tied with the first submission (within noise).
+
+**I also tried combining the clinical close-up photo with the dermoscopic one**
+(averaging predictions from both image types). On local test this dropped macro-F1
+to 0.277 — worse, because the model was only trained on dermoscopic images, so
+its predictions on clinical photos are noisy. I kept it out of the submission.
+This is a useful negative result: an "improvement" has to be tested, not assumed.
+
+Final official submission score: **0.272** (approach `EADA-CV26-EM`). Screenshot
+in `m5_final/leaderboard.png`.
 
 ## 7. Model card & limits
 Full details in `model_card.md`. In short: **educational use only, not a medical
