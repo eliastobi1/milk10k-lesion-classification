@@ -24,12 +24,12 @@ for lesion, isic in zip(derm.lesion_id, derm.isic_id):
         p = torch.softmax(model(x), 1)[0].tolist()
     rows.append([lesion] + p)
 
-sub = pd.DataFrame(rows, columns=["lesion"] + C.CLASSES)
+sub = pd.DataFrame(rows, columns=["lesion_id"] + C.CLASSES)
 out = Path(__file__).resolve().parent / "submission.csv"
 sub.to_csv(out, index=False)
 
-assert list(sub.columns) == ["lesion"] + C.CLASSES
-assert len(sub) == 479 and sub.lesion.is_unique
+assert list(sub.columns) == ["lesion_id"] + C.CLASSES
+assert len(sub) == 479 and sub.lesion_id.is_unique
 assert sub[C.CLASSES].isna().sum().sum() == 0
 assert ((sub[C.CLASSES] >= 0) & (sub[C.CLASSES] <= 1)).all().all()
 print(f"ok: {sub.shape[0]} rows -> {out}")
