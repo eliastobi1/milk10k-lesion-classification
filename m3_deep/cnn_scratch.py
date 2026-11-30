@@ -1,10 +1,3 @@
-"""M3 (part B) - a small CNN trained from scratch (no pretraining).
-
-This is the "learn the features ourselves" model: a few convolution blocks
-trained only on MILK10k. It shows what you get WITHOUT ImageNet knowledge, so
-the report can compare: hand-made features (M2) vs learn-from-scratch (here) vs
-transfer learning (ResNet). Same split, same macro-F1 metric.
-"""
 import sys
 from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parent.parent))
@@ -19,7 +12,6 @@ import common as C
 torch.manual_seed(0)
 
 class SmallCNN(nn.Module):
-    """4 conv blocks (each: conv -> normalise -> relu -> halve size) + 1 linear."""
     def __init__(self, n_classes=11):
         super().__init__()
         def block(i, o):
@@ -57,15 +49,14 @@ for epoch in range(1, 7):
     for x, y in train_loader:
         opt.zero_grad(); loss = lossf(net(x), y); loss.backward(); opt.step()
     vf1 = evaluate(val_loader)
-    print(f"epoch {epoch}  val macro-F1 {vf1:.3f}")
-    if vf1 > best_val:                          # keep the epoch that was best on val
+    print(f"epoch {epoch}  val {vf1:.3f}")
+    if vf1 > best_val:
         best_val, best_state = vf1, {k: v.clone() for k, v in net.state_dict().items()}
 
 net.load_state_dict(best_state)
 val_f1, test_f1 = evaluate(val_loader), evaluate(test_loader)
-print(f"\nCNN from scratch (best epoch)  |  val macro-F1 {val_f1:.3f}   test macro-F1 {test_f1:.3f}")
+print(f"val {val_f1:.3f}  test {test_f1:.3f}")
 
 torch.save(best_state, C.MODELS / "cnn_scratch.pt")
 pd.DataFrame([{"model": "CNN from scratch (M3)", "val_f1": val_f1, "test_f1": test_f1}]
              ).to_csv(C.RESULTS / "score_m3_cnn.csv", index=False)
-print("saved cnn_scratch.pt + score_m3_cnn.csv")
