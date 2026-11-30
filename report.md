@@ -1,59 +1,37 @@
-# MILK10k Lesion Classification — Final Report
+# MILK10k Lesion Classification: Final Report
 
-**Author:** Elias Messifat  ·  **Approach name on leaderboard:** EADA-CV26-EM
-**Target used throughout:** 11 classes.
+Author: Elias Messifat. Approach name on the leaderboard: EADA-CV26-EM.
 
----
+## 1. Problem and data
+MILK10k is a real dermatology dataset. Each case is a skin lesion that doctors suspected could be dangerous, and the task is to look at one dermoscopic image and pick one of 11 diagnoses. I trained on 5,240 lesions, each with one dermoscopic image and one confirmed label.
 
-## 1. Problem & data
-MILK10k is a real dermatology dataset for classifying skin lesions suspected of
-being malignant. The task: given one dermoscopic image of a lesion, predict one
-of **11 diagnosis classes**. We trained on 5,240 lesions (one dermoscopic image
-each, single verified label). The dataset is strongly **imbalanced** — BCC has
-2,522 lesions while MAL_OTH has only 9 (BEN_OTH 44, VASC 47, INF 50, DF 52). This
-matters because the leaderboard metric is **macro-F1**, which weights every class
-equally, so the rare classes drive the score as much as the common ones.
+The classes are very uneven. BCC has 2,522 lesions while MAL_OTH has only 9 (BEN_OTH has 44, VASC 47, INF 50 and DF 52). This matters because the leaderboard uses macro-F1, which gives every class the same weight. A rare class counts as much as a common one, so ignoring them hurts the score a lot.
 
-## 2. Splits (why there is no leakage)
-Each lesion has two photos (dermoscopic + clinical). If one photo of a lesion went
-to training and the other to test, the model could recognise the lesion itself
-instead of learning the disease. So we split **by lesion**, and use only the
-dermoscopic photo (which is also what the leaderboard scores). A 70/15/15
-stratified split (seed 42) gives **train 3,668 / val 786 / test 786**, and we
-assert the three lesion-id sets are disjoint. We tune only on validation and
-report the test score **once**.
+## 2. How I split the data
+Every lesion has two photos, a dermoscopic one and a clinical one. If one photo of a lesion ended up in training and the other in testing, the model could just recognise that lesion instead of learning the disease. To avoid this I split by lesion, so both photos of a lesion always stay together. I also only use the dermoscopic photo, which is what the leaderboard scores.
 
-## 3. Models & scoreboard
-All models use the same split and the same macro-F1 metric.
+The split is 70% train, 15% validation and 15% test, keeping the class proportions the same in each part (seed 42). That gives 3,668 lesions for training, 786 for validation and 786 for testing. The code checks that no lesion appears in two parts. I only made choices using the validation set, and I looked at the test score once at the end.
+
+## 3. The three models
+All three models use the same split and the same metric, so the comparison is fair.
 
 | Model | What it is | Val F1 | Test F1 |
 |---|---|---|---|
-| Random forest (M2) | 12 hand-made colour/texture features + Random Forest | 0.228 | 0.225 |
-| CNN from scratch (M3) | small 4-block CNN, trained only on MILK10k | 0.202 | 0.190 |
-| **ResNet-18 transfer (M3)** | ImageNet body frozen + new 11-class layer | **0.318** | **0.296** |
+| Random forest | 12 simple colour and texture numbers per image, fed to a random forest | 0.228 | 0.225 |
+| CNN from scratch | A small 4 block neural network trained only on this data | 0.202 | 0.190 |
+| ResNet-18 transfer | A network already trained on ImageNet, with a new final layer for our 11 classes | 0.318 | 0.296 |
 
-**Finding:** transfer learning clearly wins. Notably, the CNN trained from
-scratch did **not** beat the simple Random Forest — with a small, imbalanced
-dataset, learning good features from scratch is hard, while borrowing ImageNet's
-features works well.
+Transfer learning won clearly. The CNN trained from scratch did not even beat the random forest. With only a few thousand images and very uneven classes, a network has a hard time learning good features on its own. Borrowing features that ImageNet already learned works much better.
 
-## 4. Best model & why
-Chosen by **validation** macro-F1: **ResNet-18 transfer** (0.318 val). We keep the
-frozen ImageNet body (it already detects edges, colours, textures) and train only
-a new final layer for our 11 classes, with class weights so rare classes are not
-ignored. This is simple, fast on CPU, and fully reproducible. Reported **once** on
-test: **0.296**.
+## 4. The model I chose
+I picked the model with the best validation score, which was ResNet-18 transfer (0.318). I kept the ImageNet part frozen, since it already knows how to see edges, colours and textures, and trained only the new final layer. I gave rare classes a higher weight in the loss so the model does not ignore them. This is simple, runs on a normal CPU and gives the same result every time. Its test score, measured once, is 0.296.
 
-## 5. Error analysis & fairness
-**Confusion matrix** (`results/confusion_matrix.png`): the model confuses the
-skin-cancer classes with each other — BCC is spread into AKIEC and SCCKA — and
-confuses **MEL ↔ NV** (melanoma vs mole), the clinically hardest pair. Rare
-classes (MAL_OTH, BEN_OTH) are almost never predicted.
+## 5. Where it goes wrong, and fairness
+The confusion matrix (Figure 1) shows that the model mixes up the different skin cancer types. BCC gets spread into AKIEC and SCCKA. It also confuses melanoma with a normal mole (MEL and NV), which is the hardest pair in practice. The rare classes MAL_OTH and BEN_OTH are almost never predicted.
 
-**Misclassified images** (`results/misclassified.png`): the wrong cases are mostly
-these look-alike pairs, not random errors.
+Misclassified images (Figure 2) show that most mistakes are between look-alike lesions, not random errors.
 
-**Fairness** (macro-F1 within each group, test split):
+I also checked the macro-F1 inside different groups of patients on the test split.
 
 | Group | n | macro-F1 |
 |---|---|---|
@@ -66,34 +44,16 @@ these look-alike pairs, not random errors.
 | skin tone 1 | 14 | 0.193 |
 | skin tone 0 | 3 | 0.000 |
 
-The model is weaker on **male** lesions and on the **darkest** skin-tone group.
-Some groups (skin tone 0 and 1) are too small for a reliable estimate — we report
-them but do not over-interpret. A null result is still a valid result.
+The model does worse on male patients and on the darkest skin tone group. Skin tones 0 and 1 have too few patients to say anything reliable, so I show them but do not draw conclusions from them.
 
-## 6. Leaderboard: local estimate vs official score
-Local test macro-F1 (ResNet-18 chosen model): **0.296**. First official submission
-on the 479 hidden lesions: **0.276** — a small, expected gap, since the official
-test set is different from our local one.
+## 6. Leaderboard score versus my own estimate
+My local test score for the chosen model was 0.296. My first official submission on the 479 hidden lesions scored 0.276. A small gap like this is normal, because the official test set is a different set of patients.
 
-**Improvement attempt (horizontal-flip test-time augmentation).** I then added
-simple TTA to `make_submission.py`: predict on each dermoscopic image *and* its
-horizontal mirror, then average. No retraining, no model change. On local test
-this improved macro-F1 to **0.316 (+0.020)**. On the official hidden test it
-scored **0.272**, essentially tied with the first submission (within noise).
+I then tried one cheap improvement, which was flip averaging. For each image the model predicts on the normal image and on its mirror image, and I average the two. There is no retraining. On my local test it raised the score from 0.296 to 0.316, but on the official test it scored 0.272, which is basically the same as before. So the gain did not carry over, and the difference is within normal noise.
 
-**I also tried combining the clinical close-up photo with the dermoscopic one**
-(averaging predictions from both image types). On local test this dropped macro-F1
-to 0.277 — worse, because the model was only trained on dermoscopic images, so
-its predictions on clinical photos are noisy. I kept it out of the submission.
-This is a useful negative result: an "improvement" has to be tested, not assumed.
+I also tried adding the clinical close-up photo and averaging its prediction with the dermoscopic one. On my local test this lowered the score to 0.277. The model was only trained on dermoscopic images, so it is not good at reading clinical photos. I left this out of the final submission. It was a useful reminder that an idea has to be tested before you trust it.
 
-Final official submission score: **0.272** (approach `EADA-CV26-EM`). Screenshot
-in `m5_final/leaderboard.png`.
+My final official score is 0.272 (approach name EADA-CV26-EM). The screenshot is in m5_final/leaderboard.png.
 
-## 7. Model card & limits
-Full details in `model_card.md`. In short: **educational use only, not a medical
-device, not for clinical use.** Performance is modest by design (frozen features,
-no fine-tuning) in exchange for a simple, honest, reproducible pipeline. The main
-limitation is the rare classes and the fairness gaps above.
-
-> A modest score, honestly explained, beats a high score you cannot defend.
+## 7. Limits
+The full details are in model_card.md. This model is for learning only. It is not a medical device and must not be used for real diagnosis. The score is modest on purpose, since I kept the pretrained part frozen and did not fine tune it, in exchange for a pipeline that is simple and easy to reproduce. The main weaknesses are the rare classes and the gaps between patient groups described above.
